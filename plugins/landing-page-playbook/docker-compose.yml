@@ -1,0 +1,19 @@
+services:
+  verify-visual:
+    build:
+      context: .
+      dockerfile: docker/visual-verifier.Dockerfile
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  test-visual-verifier:
+    build:
+      context: .
+      dockerfile: docker/visual-verifier.Dockerfile
+    entrypoint: ["node", "scripts/test-visual-verifier.mjs"]
+    volumes:
+      - .:/workspace
+    working_dir: /workspace

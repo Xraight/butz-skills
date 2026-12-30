@@ -1,4 +1,4 @@
-name: Validate landing page skills
+name: Validate skills playbook
 
 on:
   push:

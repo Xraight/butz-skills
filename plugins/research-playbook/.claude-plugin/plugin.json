@@ -1,0 +1,8 @@
+{
+  "name": "research-playbook",
+  "version": "1.0.0",
+  "description": "Research workflow for answering a question with checked sources, compared methods, explicit assumptions, and a deliverable that says how sure it is.",
+  "author": {
+    "name": "Xraight"
+  }
+}

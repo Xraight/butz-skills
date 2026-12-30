@@ -6,19 +6,20 @@ This guide explains how to install the skill suite in Claude Code and run either
 
 ### Option 1. Claude Code marketplace (recommended)
 
-Register this repository as a marketplace catalog in Claude Code using [.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json) and install the plugin:
+Register this repository as a marketplace catalog in Claude Code using [.claude-plugin/marketplace.json](../../../.claude-plugin/marketplace.json) and install the plugin:
 
 ```bash
-/plugin marketplace add Xraight/landing-page-skill
-/plugin install landing-page-playbook@landing-page-skill
+/plugin marketplace add Xraight/Butz-Skills
+/plugin install landing-page-playbook@butz-skills
 ```
 
 ### Option 2. Project-local skills (for teams)
 
-Copy the `.claude/skills/` directory into the root of your target repository:
+From the repository root, copy the skill folders into your target repository:
 
 ```bash
-cp -R .claude/skills /path/to/your-project/.claude/skills
+mkdir -p /path/to/your-project/.claude/skills
+cp -R plugins/landing-page-playbook/skills/* /path/to/your-project/.claude/skills/
 ```
 
 Commit `.claude/skills/` so every team member using Claude Code discovers the skills automatically.
@@ -28,15 +29,16 @@ Commit `.claude/skills/` so every team member using Claude Code discovers the sk
 Copy the six skill directories into your personal Claude Code skills folder (`~/.claude/skills/`):
 
 ```bash
-cp -R .claude/skills/* ~/.claude/skills/
+mkdir -p ~/.claude/skills
+cp -R plugins/landing-page-playbook/skills/* ~/.claude/skills/
 ```
 
 ### Option 4. Local plugin directory
 
-Load this repository directly without copying files via [.claude-plugin/plugin.json](../.claude-plugin/plugin.json):
+Load this plugin directly without copying files via [.claude-plugin/plugin.json](../.claude-plugin/plugin.json):
 
 ```bash
-claude --plugin-dir /path/to/landing-page-skill
+claude --plugin-dir /path/to/Butz-Skills/plugins/landing-page-playbook
 ```
 
 ## Running the full workflow
@@ -68,7 +70,7 @@ Start your landing page locally (for example on port `3000`), then run the Playw
 docker compose run --rm verify-visual --url http://host.docker.internal:3000 --out ./audit-visual
 ```
 
-Inspect `./audit-visual/report.json` for deterministic blocking defects and feed `./audit-visual/desktop-annotated.png` and `./audit-visual/mobile-annotated.png` to an independent Vision Critic following [critic-protocol.md](../.claude/skills/lp-verify-and-polish/references/critic-protocol.md).
+The output folder is created inside `plugins/landing-page-playbook/`. Inspect `./audit-visual/report.json` there for deterministic blocking defects and feed `./audit-visual/desktop-annotated.png` and `./audit-visual/mobile-annotated.png` to an independent Vision Critic following [critic-protocol.md](../skills/lp-verify-and-polish/references/critic-protocol.md).
 
 ## Validating changes to this repository
 
