@@ -1,30 +1,25 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "landing-page-skill",
+  "description": "Xraight's personal playbook of Claude Code skills. Each plugin covers one kind of work and installs on its own.",
   "owner": {
     "name": "Xraight"
-  },
-  "metadata": {
-    "description": "Stack-agnostic Claude Code skill suite for designing, building, and verifying high-impact, visually polished, interactive landing pages.",
-    "version": "1.0.0"
   },
   "plugins": [
     {
       "name": "landing-page-playbook",
-      "source": "./",
-      "version": "1.0.0",
+      "source": "./plugins/landing-page-playbook",
       "description": "Stack-agnostic Claude Code skill suite for designing, building, and verifying high-impact, visually polished, interactive landing pages.",
-      "author": {
-        "name": "Xraight"
-      },
       "category": "development",
-      "keywords": [
-        "landing-page",
-        "design-system",
-        "copywriting",
-        "ui-ux",
-        "visual-verification"
-      ],
+      "keywords": ["landing-page", "design-system", "copywriting", "ui-ux", "visual-verification"],
+      "homepage": "https://github.com/Xraight/landing-page-skill"
+    },
+    {
+      "name": "research-playbook",
+      "source": "./plugins/research-playbook",
+      "description": "Research workflow for answering a question with checked sources, compared methods, explicit assumptions, and a deliverable that says how sure it is.",
+      "category": "productivity",
+      "keywords": ["research", "estimation", "sources", "cost-model", "report"],
       "homepage": "https://github.com/Xraight/landing-page-skill"
     }
   ]

@@ -1,0 +1,8 @@
+{
+  "name": "landing-page-playbook",
+  "version": "1.1.0",
+  "description": "Stack-agnostic Claude Code skill suite for designing, building, and verifying high-impact, visually polished, interactive landing pages.",
+  "author": {
+    "name": "Xraight"
+  }
+}

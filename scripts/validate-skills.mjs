@@ -1,26 +1,26 @@
 #!/usr/bin/env node
 /**
- * Structural validator for the landing-page-playbook Claude Code skill suite.
+ * Structural validator for the skills playbook.
  *
  * Checks:
- * 1. .claude-plugin/plugin.json exists, parses as valid JSON, and lists existing skill directories.
- * 2. Every directory under .claude/skills/ is registered in plugin.json and has a SKILL.md file.
- * 3. Every SKILL.md has valid YAML frontmatter with `name` (matching directory name) and non-empty `description`.
- * 4. Every SKILL.md is under 24,000 bytes (progressive disclosure budget).
- * 5. Every relative markdown link across .claude/skills/, docs/, and README.md resolves to an existing file.
+ * 1. .claude-plugin/marketplace.json is valid and lists every plugin under plugins/, with no version of its own.
+ * 2. Every plugin has a plugin.json whose `name` matches its directory and its marketplace entry.
+ * 3. Every plugins/<plugin>/skills/<skill>/ has a SKILL.md with frontmatter `name` (matching the directory) and `description`.
+ * 4. Skill names are unique across plugins, and every SKILL.md is under 24,000 bytes.
+ * 5. Every relative markdown link in plugins/, docs/, and README.md resolves to an existing file.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
-const SKILLS_DIR = path.join(ROOT, ".claude", "skills");
-const PLUGIN_MANIFEST = path.join(ROOT, ".claude-plugin", "plugin.json");
+const PLUGINS_DIR = path.join(ROOT, "plugins");
 const MARKETPLACE_MANIFEST = path.join(ROOT, ".claude-plugin", "marketplace.json");
 const MAX_SKILL_BYTES = 24_000;
 
 const errors = [];
 const stats = {
+  pluginsChecked: 0,
   skillsChecked: 0,
   markdownFilesChecked: 0,
   linksChecked: 0,
@@ -125,158 +125,154 @@ function validateLinks(filePath) {
   }
 }
 
+/**
+ * Reads and parses a JSON file. Reports a failure and returns null when it is missing or invalid.
+ */
+function readJson(filePath) {
+  const relPath = path.relative(ROOT, filePath);
+  if (!fs.existsSync(filePath)) {
+    fail(`Missing ${relPath}`);
+    return null;
+  }
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch (err) {
+    fail(`${relPath}: invalid JSON (${err.message})`);
+    return null;
+  }
+}
+
+/**
+ * Lists the names of the directories directly under a path, sorted.
+ */
+function listDirectories(dirPath) {
+  if (!fs.existsSync(dirPath)) return [];
+  return fs
+    .readdirSync(dirPath, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/**
+ * Validates marketplace.json and its parity with the plugin directories on disk.
+ */
+function validateMarketplace(pluginNames) {
+  const marketplace = readJson(MARKETPLACE_MANIFEST);
+  if (!marketplace) return;
+
+  const label = ".claude-plugin/marketplace.json";
+  if (!marketplace.name || typeof marketplace.name !== "string") {
+    fail(`${label}: missing string \`name\``);
+  }
+  if (!marketplace.owner || typeof marketplace.owner.name !== "string" || !marketplace.owner.name.trim()) {
+    fail(`${label}: missing \`owner.name\``);
+  }
+  if (!Array.isArray(marketplace.plugins) || marketplace.plugins.length === 0) {
+    fail(`${label}: \`plugins\` must be a non-empty array`);
+    return;
+  }
+
+  const listed = new Set();
+  for (const entry of marketplace.plugins) {
+    if (listed.has(entry.name)) fail(`${label}: duplicate plugin "${entry.name}"`);
+    listed.add(entry.name);
+    if (entry.source !== `./plugins/${entry.name}`) {
+      fail(`${label}: plugin "${entry.name}" must have source "./plugins/${entry.name}"`);
+    }
+    if (!pluginNames.includes(entry.name)) {
+      fail(`${label}: plugin directory does not exist for "${entry.name}"`);
+    }
+    if (entry.version) {
+      fail(`${label}: plugin "${entry.name}" must declare \`version\` only in its plugin.json`);
+    }
+  }
+  for (const pluginName of pluginNames) {
+    if (!listed.has(pluginName)) fail(`${label}: unlisted plugin directory "${pluginName}"`);
+  }
+}
+
+/**
+ * Validates one skill directory: SKILL.md presence, size, and frontmatter.
+ */
+function validateSkill(skillDir) {
+  stats.skillsChecked += 1;
+  const dirName = path.basename(skillDir);
+  const skillFile = path.join(skillDir, "SKILL.md");
+  const relSkillFile = path.relative(ROOT, skillFile);
+
+  if (!fs.existsSync(skillFile)) {
+    fail(`${relSkillFile}: missing SKILL.md`);
+    return;
+  }
+
+  const byteLength = fs.statSync(skillFile).size;
+  if (byteLength > MAX_SKILL_BYTES) {
+    fail(`${relSkillFile}: exceeds ${MAX_SKILL_BYTES} bytes (${byteLength} bytes)`);
+  }
+
+  const fm = parseFrontmatter(fs.readFileSync(skillFile, "utf8"), relSkillFile);
+  if (!fm) return;
+  if (!fm.name) {
+    fail(`${relSkillFile}: frontmatter missing \`name\``);
+  } else if (fm.name !== dirName) {
+    fail(`${relSkillFile}: frontmatter \`name\` ("${fm.name}") must match directory "${dirName}"`);
+  } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(fm.name)) {
+    fail(`${relSkillFile}: frontmatter \`name\` ("${fm.name}") must be lowercase kebab-case`);
+  }
+  if (!fm.description) {
+    fail(`${relSkillFile}: frontmatter missing \`description\``);
+  }
+}
+
 function main() {
-  // 1. Validate plugin manifest
-  if (!fs.existsSync(PLUGIN_MANIFEST)) {
-    fail("Missing .claude-plugin/plugin.json");
-  }
+  const pluginNames = listDirectories(PLUGINS_DIR);
+  if (pluginNames.length === 0) fail("No plugin directories found under plugins/");
+  validateMarketplace(pluginNames);
 
-  let manifest = null;
-  if (fs.existsSync(PLUGIN_MANIFEST)) {
-    try {
-      manifest = JSON.parse(fs.readFileSync(PLUGIN_MANIFEST, "utf8"));
-    } catch (err) {
-      fail(`.claude-plugin/plugin.json: invalid JSON (${err.message})`);
+  const skillOwners = new Map();
+  for (const pluginName of pluginNames) {
+    stats.pluginsChecked += 1;
+    const pluginDir = path.join(PLUGINS_DIR, pluginName);
+    const manifest = readJson(path.join(pluginDir, ".claude-plugin", "plugin.json"));
+    if (manifest && manifest.name !== pluginName) {
+      fail(`plugins/${pluginName}: plugin.json \`name\` ("${manifest.name}") must match the directory`);
+    }
+    if (manifest && !manifest.version) {
+      fail(`plugins/${pluginName}: plugin.json missing \`version\``);
+    }
+
+    const skillNames = listDirectories(path.join(pluginDir, "skills"));
+    if (skillNames.length === 0) fail(`plugins/${pluginName}: no skills found under skills/`);
+    for (const skillName of skillNames) {
+      if (skillOwners.has(skillName)) {
+        fail(`plugins/${pluginName}: skill "${skillName}" already exists in ${skillOwners.get(skillName)}`);
+      }
+      skillOwners.set(skillName, pluginName);
+      validateSkill(path.join(pluginDir, "skills", skillName));
     }
   }
 
-  // 1b. Validate marketplace manifest
-  if (!fs.existsSync(MARKETPLACE_MANIFEST)) {
-    fail("Missing .claude-plugin/marketplace.json");
-  } else {
-    try {
-      const marketplace = JSON.parse(fs.readFileSync(MARKETPLACE_MANIFEST, "utf8"));
-      if (!marketplace.name || typeof marketplace.name !== "string") {
-        fail(".claude-plugin/marketplace.json: missing string `name`");
-      }
-      if (!marketplace.owner || typeof marketplace.owner.name !== "string" || !marketplace.owner.name.trim()) {
-        fail(".claude-plugin/marketplace.json: missing `owner.name`");
-      }
-      if (!Array.isArray(marketplace.plugins) || marketplace.plugins.length === 0) {
-        fail(".claude-plugin/marketplace.json: `plugins` must be a non-empty array");
-      } else {
-        for (const entry of marketplace.plugins) {
-          if (!entry.name || !entry.source) {
-            fail(".claude-plugin/marketplace.json: each plugin entry requires `name` and `source`");
-            continue;
-          }
-          const resolvedSource = path.resolve(ROOT, entry.source);
-          if (!fs.existsSync(resolvedSource)) {
-            fail(`.claude-plugin/marketplace.json: plugin source does not exist "${entry.source}"`);
-          }
-          if (resolvedSource === ROOT && manifest && manifest.name && entry.name !== manifest.name) {
-            fail(
-              `.claude-plugin/marketplace.json: root plugin name "${entry.name}" must match plugin.json name "${manifest.name}"`
-            );
-          }
-        }
-      }
-    } catch (err) {
-      fail(`.claude-plugin/marketplace.json: invalid JSON (${err.message})`);
-    }
-  }
-
-  if (!fs.existsSync(SKILLS_DIR)) {
-    fail("Missing .claude/skills directory");
-  }
-
-  // 2. Discover skill folders on disk
-  const diskSkills = fs.existsSync(SKILLS_DIR)
-    ? fs
-        .readdirSync(SKILLS_DIR, { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name)
-        .sort()
-    : [];
-
-  if (diskSkills.length === 0) {
-    fail("No skill directories found under .claude/skills/");
-  }
-
-  // 3. Cross-check plugin.json skills list
-  if (manifest) {
-    if (!Array.isArray(manifest.skills) || manifest.skills.length === 0) {
-      fail(".claude-plugin/plugin.json: `skills` must be a non-empty array");
-    } else {
-      const manifestSkillNames = new Set();
-      for (const skillRelPath of manifest.skills) {
-        const fullSkillDir = path.resolve(ROOT, skillRelPath);
-        if (!fs.existsSync(fullSkillDir)) {
-          fail(`.claude-plugin/plugin.json: skill path does not exist "${skillRelPath}"`);
-        }
-        manifestSkillNames.add(path.basename(skillRelPath));
-      }
-
-      for (const dirName of diskSkills) {
-        if (!manifestSkillNames.has(dirName)) {
-          fail(`.claude-plugin/plugin.json: unregistered skill directory "${dirName}"`);
-        }
-      }
-    }
-  }
-
-  // 4. Validate each skill's SKILL.md
-  for (const dirName of diskSkills) {
-    stats.skillsChecked += 1;
-    const skillFile = path.join(SKILLS_DIR, dirName, "SKILL.md");
-    const relSkillFile = path.relative(ROOT, skillFile);
-
-    if (!fs.existsSync(skillFile)) {
-      fail(`${relSkillFile}: missing SKILL.md`);
-      continue;
-    }
-
-    const byteLength = fs.statSync(skillFile).size;
-    if (byteLength > MAX_SKILL_BYTES) {
-      fail(`${relSkillFile}: exceeds ${MAX_SKILL_BYTES} bytes (${byteLength} bytes)`);
-    }
-
-    const content = fs.readFileSync(skillFile, "utf8");
-    const fm = parseFrontmatter(content, relSkillFile);
-    if (fm) {
-      if (!fm.name) {
-        fail(`${relSkillFile}: frontmatter missing \`name\``);
-      } else if (fm.name !== dirName) {
-        fail(`${relSkillFile}: frontmatter \`name\` ("${fm.name}") must match directory "${dirName}"`);
-      } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(fm.name)) {
-        fail(`${relSkillFile}: frontmatter \`name\` ("${fm.name}") must be lowercase kebab-case`);
-      }
-
-      if (!fm.description) {
-        fail(`${relSkillFile}: frontmatter missing \`description\``);
-      }
-    }
-  }
-
-  // 5. Validate all markdown links across skills, docs, and README
   const mdFiles = [
-    ...collectMarkdownFiles(SKILLS_DIR),
+    ...collectMarkdownFiles(PLUGINS_DIR),
     ...collectMarkdownFiles(path.join(ROOT, "docs")),
+    path.join(ROOT, "README.md"),
   ];
-  const readmePath = path.join(ROOT, "README.md");
-  if (fs.existsSync(readmePath)) {
-    mdFiles.push(readmePath);
-  }
-
   for (const mdFile of mdFiles) {
     validateLinks(mdFile);
   }
 
-  // Report results
+  const summary = `${stats.pluginsChecked} plugins, ${stats.skillsChecked} skills, ${stats.markdownFilesChecked} markdown files, ${stats.linksChecked} relative links`;
   if (errors.length > 0) {
-    console.error("Skill suite validation failed:\n");
+    console.error("Skills playbook validation failed:\n");
     for (const err of errors) {
       console.error(`  - ${err}`);
     }
-    console.error(
-      `\nChecked ${stats.skillsChecked} skills, ${stats.markdownFilesChecked} markdown files, ${stats.linksChecked} relative links.`
-    );
+    console.error(`\nChecked ${summary}.`);
     process.exit(1);
   }
 
-  console.log(
-    `Skill suite validation passed: ${stats.skillsChecked} skills, ${stats.markdownFilesChecked} markdown files, ${stats.linksChecked} relative links verified.`
-  );
+  console.log(`Skills playbook validation passed: ${summary} verified.`);
 }
 
 main();
