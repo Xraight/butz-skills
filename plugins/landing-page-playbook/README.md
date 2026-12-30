@@ -20,8 +20,8 @@ The suite contains one orchestrator skill and five sequential phase skills under
 Install directly in Claude Code via the marketplace catalog:
 
 ```bash
-/plugin marketplace add Xraight/landing-page-skill
-/plugin install landing-page-playbook@landing-page-skill
+/plugin marketplace add Xraight/Butz-Skills
+/plugin install landing-page-playbook@butz-skills
 ```
 
 Or copy the folders in `skills/` into `.claude/skills/` in your target repository, then prompt Claude:

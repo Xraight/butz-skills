@@ -9,8 +9,8 @@ This guide explains how to install the skill suite in Claude Code and run either
 Register this repository as a marketplace catalog in Claude Code using [.claude-plugin/marketplace.json](../../../.claude-plugin/marketplace.json) and install the plugin:
 
 ```bash
-/plugin marketplace add Xraight/landing-page-skill
-/plugin install landing-page-playbook@landing-page-skill
+/plugin marketplace add Xraight/Butz-Skills
+/plugin install landing-page-playbook@butz-skills
 ```
 
 ### Option 2. Project-local skills (for teams)
@@ -38,7 +38,7 @@ cp -R plugins/landing-page-playbook/skills/* ~/.claude/skills/
 Load this plugin directly without copying files via [.claude-plugin/plugin.json](../.claude-plugin/plugin.json):
 
 ```bash
-claude --plugin-dir /path/to/landing-page-skill/plugins/landing-page-playbook
+claude --plugin-dir /path/to/Butz-Skills/plugins/landing-page-playbook
 ```
 
 ## Running the full workflow

@@ -1,4 +1,4 @@
-# Skills playbook
+# Butz-Skills
 
 Xraight's collection of Claude Code skills. Each plugin covers one kind of work and installs on its own.
 
@@ -12,14 +12,18 @@ Xraight's collection of Claude Code skills. Each plugin covers one kind of work 
 In Claude Code, add the marketplace once and install the plugins you want:
 
 ```bash
-/plugin marketplace add Xraight/landing-page-skill
-/plugin install landing-page-playbook@landing-page-skill
-/plugin install research-playbook@landing-page-skill
+/plugin marketplace add Xraight/Butz-Skills
+/plugin install landing-page-playbook@butz-skills
+/plugin install research-playbook@butz-skills
 ```
 
 To use a skill without the marketplace, copy its folder from `plugins/<plugin>/skills/` to `~/.claude/skills/`. Copy all six landing page folders together, because they link to each other.
 
-If you installed `landing-page-playbook` before the repository was reorganized, run `/plugin marketplace update landing-page-skill` and then `claude plugin update landing-page-playbook@landing-page-skill` in your shell.
+This repository was called `landing-page-skill`. If you installed the plugin under that name, remove the old marketplace, which also uninstalls its plugins, and then follow the steps above:
+
+```bash
+/plugin marketplace remove landing-page-skill
+```
 
 ## Repository layout
 
